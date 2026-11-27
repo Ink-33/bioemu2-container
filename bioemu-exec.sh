@@ -1,7 +1,8 @@
 #!/bin/bash
 # bioemu-exec.sh — 用容器自己的 ld-linux + glibc 直接跑 BioEmu2 容器内命令
-# 绕过 apptainer user namespace 限制（集群 max_user_namespaces=0）
-# 原理与 af3-exec.sh 相同（见 af3-container 仓库 docs/af3-exec.md）
+# 绕过 apptainer user namespace 限制（如宿主 max_user_namespaces=0）：
+# 直接调用 sandbox 里的 ld-linux-x86-64.so.2 启动容器内程序，
+# 容器 glibc 自加载，不需要 namespace / root
 #
 # 用法: bioemu-exec.sh <command> [args...]
 #   bioemu-exec.sh python --version

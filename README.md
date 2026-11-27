@@ -1,17 +1,16 @@
 # bioemu2-container
 
-**BioEmu2**（Microsoft Research AI for Science）轻量容器镜像，供集群
-`apptainer` sandbox 使用。与 [af3-container](https://github.com/Ink-33/af3-container)
-完全独立：互不影响、各自发布。
+**BioEmu2**（Microsoft Research AI for Science）轻量容器镜像，供 HPC 环境的
+`apptainer` sandbox 使用。独立构建、独立发布。
 
 BioEmu2 做三件事：预测折叠结构、采样平衡构象系综、按时间向前传播结构
 （`bioemu2 predict-structure` / `sample-equilibrium` / `propagate`）。
 
 ## 为什么单独出一个镜像
 
-BioEmu2 是 **PyTorch 栈**（torch 2.13 + cuEquivariance），AF3 镜像里是
-**jax 栈**（jax 0.10.2 + cuda12）——两边都要装 `nvidia-*-cu12` 系 pip 包且
-版本锁不同，塞同一个镜像/venv 会冲突。拆开后 AF3 镜像一行不用改。
+BioEmu2 是 **PyTorch 栈**（torch 2.13 + cuEquivariance），与基于 jax 的结构
+预测镜像（如 AlphaFold3 的 jax + cuda12）不同栈：两边都要装 `nvidia-*-cu12`
+系 pip 包且版本锁不同，塞同一个镜像/venv 会冲突，因此独立成镜像、互不影响。
 
 ## 轻量化设计
 
@@ -32,9 +31,13 @@ BioEmu2 是 **PyTorch 栈**（torch 2.13 + cuEquivariance），AF3 镜像里是
 
 ## 集群上使用
 
+若宿主禁用了 user namespace（如 sysctl `max_user_namespaces=0`），
+`apptainer exec` / `run` 不可用。`bioemu-exec.sh` 绕过这个限制：直接调用
+sandbox 里的 `ld-linux-x86-64.so.2` 启动容器内程序——容器自带 glibc 自己
+加载自己，宿主 glibc 再老也不参与，不需要 namespace、不需要 root。
+
 ```bash
-# 转 sandbox（集群 max_user_namespaces=0，不能用 apptainer exec/run，
-# 需用 bioemu-exec.sh 走 ld-linux 加载器，原理见 af3-container 的 docs/af3-exec.md）
+# 转 sandbox
 apptainer build --fakeroot --sandbox bioemu2.sandbox docker-archive:bioemu2.tar
 
 # 运行（先改 bioemu-exec.sh 里的 SB 路径）
@@ -51,13 +54,13 @@ apptainer build --fakeroot --sandbox bioemu2.sandbox docker-archive:bioemu2.tar
 
 ```bash
 # 1. CLI 参数
-./bioemu-exec.sh bioemu2 sample-equilibrium ... --checkpoint-cache-dir /work/.../hf_cache
+./bioemu-exec.sh bioemu2 sample-equilibrium ... --checkpoint-cache-dir /path/to/hf_cache
 
 # 2. 环境变量（挂载目录后设好）
-export HF_HUB_CACHE=/work/.../hf_cache    # 或 HF_HOME
+export HF_HUB_CACHE=/path/to/hf_cache    # 或 HF_HOME
 
 # 3. 完全离线：预先放好本地 checkpoint
-./bioemu-exec.sh bioemu2 sample-equilibrium ... --checkpoint-path /work/.../model.ckpt
+./bioemu-exec.sh bioemu2 sample-equilibrium ... --checkpoint-path /path/to/model.ckpt
 ```
 
 ### MSA
